@@ -2,10 +2,15 @@
 
 Code, extracted failure traces, simulator, and result tables for the paper:
 
-> Random masking overestimates missing-modality robustness in wearable
-> human activity recognition: evaluation under empirically calibrated
-> sensor-failure processes.
-> Submitted to *Pervasive and Mobile Computing*, 2026.
+> Sample-level random masking overestimates sensor-failure robustness in
+> wearable activity recognition.
+> *Pervasive and Mobile Computing*, under revision (2026).
+
+The original submission was titled "Random masking overestimates
+missing-modality robustness in wearable human activity recognition:
+evaluation under empirically calibrated sensor-failure processes". The
+material added during the first revision is described in
+[Revision 1](#revision-1-december-2026).
 
 The study characterizes how data loss actually occurs in the raw
 recordings of public HAR benchmarks (PAMAP2, OPPORTUNITY), builds a
@@ -18,9 +23,11 @@ cross-validation.
 
 ```
 notebook/          end-to-end pipeline (Kaggle notebook, self-healing cells)
+                   and rev1_phase2.ipynb (revision experiments)
 model/failure_sim.py   the failure-process simulator (regimes: burst,
                        persistent, gradual, iid)
 output/            all result CSVs and split/device metadata
+output/rev1/       results added in the first revision
 fig/               figure sources: per-figure data CSVs, generation
                    scripts output (PNG+PDF, 300 dpi), draw.io sources
 ```
@@ -118,7 +125,73 @@ Failure characterization:
 
 Each figure ships with its plotted data (`fig/fig*_*.csv`) and both PNG
 and PDF at 300 dpi. `fig6_architecture.drawio` is the editable source of
-the system diagram.
+the system diagram (Figure 1 of the revised manuscript; the file name is
+kept from the original submission). `figA_arch_gaps.*` and
+`figA_training_curves.*` are Figures B.7 and C.8 of the revised
+manuscript.
+
+## Revision 1 (December 2026)
+
+The first revision adds the analyses requested by the reviewers. The
+original experiments and their result files are unchanged.
+
+**Additional classifier architectures** (Appendix B). A Transformer
+encoder and the TPN encoder of Saeed et al. (2019) are trained as
+baseline and modality-dropout models with the protocol of the main
+experiments (Adam 1e-3, batch 128, 30 epochs, seeds 42-44) and evaluated
+on the same 22 LOSO folds with the same failure masks. TPN is trained
+supervised from random initialization, without its self-supervised
+pretraining, with its fully connected head (1024 units) and L2 weight
+decay 1e-4. The notebook also records 60-epoch training curves on fold 0
+of each dataset with one training subject held out for validation
+(Appendix C).
+
+**Subject-level analyses** (Sections 4.3 and 4.4, Appendix A):
+per-subject OPPORTUNITY gaps, leave-one-subject-out influence, and
+subject-level bootstrap confidence intervals, computed from the released
+result files of the original experiments.
+
+Environment: local workstation (NVIDIA RTX 4500 Ada, WSL2 Ubuntu, conda
+environment); package versions are listed in `requirements_rev1.txt`.
+The revision notebook downloads the datasets from UCI, rebuilds the
+windows with the original preprocessing, checks the window counts
+against the original pipeline, and fetches the simulator, failure pools
+and splits from this repository. It runs unattended, for example:
+
+```
+jupyter nbconvert --to notebook --execute notebook/rev1_phase2.ipynb \
+    --output rev1_phase2_executed.ipynb --ExecutePreprocessor.timeout=-1
+```
+
+The full run (264 trainings, evaluation and training curves) took about
+3.5 hours on the GPU above, of which about 3.1 hours were training. The project folder defaults to
+`~/pmc_har_rev1` and can be changed with `PMC_REV1_BASE`.
+
+| file (`output/rev1/`) | content | manuscript |
+|---|---|---|
+| `rev1_clean_results.csv` | clean macro-F1 per architecture, family, seed, fold | |
+| `rev1_eval_archs.csv` | Transformer and TPN under structured, iid_sample and iid_window masks | |
+| `rev1_arch_gaps.csv` | aggregated gaps, three architectures | Table B.13, Figure B.7 |
+| `rev1_arch_gap_ci.csv` | subject-level bootstrap CIs of the gaps | Table B.14 |
+| `rev1_arch_defense.csv` | modality dropout minus baseline, with CIs | Table B.15 |
+| `rev1_arch_wilcoxon.csv` | pooled Wilcoxon tests with Holm correction | Table B.16 |
+| `rev1_training_curves.csv`, `rev1_curve_summary.csv` | 60-epoch curves and their summary | Figure C.8 |
+| `opp_per_subject_sample_gap.csv`, `opp_per_subject_window_gap.csv` | OPPORTUNITY gaps per subject | Table A.11 |
+| `subject_bootstrap_ci.csv`, `loso_influence.csv`, `subject_level_gaps.csv` | subject-level CIs and leave-one-subject-out influence | Table A.12 |
+| `subject_level_defense.csv`, `loso_defense_ranking.csv` | per-subject defense comparison | Section 4.4 |
+| `table5_recomputed.csv` | main gap table recomputed from the released files | Table 5 |
+
+The tail-threshold scan of Table A.10 is `output/opportunity_splice_scan.csv`.
+
+**Note on seeding.** In `pmc_har_pipeline.ipynb`, the random generators
+for the training-time augmentation masks (modality dropout and the
+failure-aware families) are seeded with Python's built-in `hash()` of a
+string. String hashing is randomized per process unless `PYTHONHASHSEED`
+is set, so these training masks differ between reruns, and a rerun
+reproduces the reported numbers up to seed-level variation rather than
+exactly. The evaluation masks use fixed integer seeds and are not
+affected. The revision notebook derives these seeds with `zlib.crc32`,
+which is deterministic.
 
 ## Citation
 
